@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SafeDiskCleaner — Freeware Windows Storage Cleaner</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #243247;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #10b981;
+    --accent-hover: #059669;
+    --blue: #38bdf8;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    background: #0b1220;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -0.2px; }
+  .pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+  }
+  .pill.safe { color: #34d399; border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.12); }
+  .pill.admin { color: #fbbf24; border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.12); }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 22px 0;
+    border-bottom: 1px solid var(--border);
+    background: #111b2e;
+  }
+  .tab {
+    padding: 10px 16px;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 18px 22px 96px; max-width: 1180px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .drive-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .bar-bg { height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+  .bar-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width .3s ease; }
+  .bar-fill.high { background: var(--warn); }
+  .bar-fill.crit { background: var(--danger); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
+  .btn-warn { background: var(--warn); border-color: var(--warn); color: #1f1300; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .banner {
+    padding: 12px 14px;
+    border-radius: 9px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    border: 1px solid rgba(245,158,11,.45);
+    background: rgba(245,158,11,.12);
+    color: #fde68a;
+  }
+  .banner.info {
+    border-color: rgba(56,189,248,.45);
+    background: rgba(56,189,248,.10);
+    color: #bae6fd;
+  }
+  .tier-section { margin-top: 18px; }
+  .tier-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #162236;
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+  }
+  .tier-badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+  .t1 { background: rgba(16,185,129,.18); color: #34d399; }
+  .t2 { background: rgba(245,158,11,.18); color: #fbbf24; }
+  .t3 { background: rgba(56,189,248,.18); color: #38bdf8; }
+  .rule-list { border: 1px solid var(--border); border-top: none; border-radius: 0 0 10px 10px; overflow: hidden; }
+  .rule-item {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    gap: 10px;
+    padding: 11px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    align-items: start;
+  }
+  .rule-item:last-child { border-bottom: none; }
+  .rule-title { font-weight: 600; font-size: 13.5px; }
+  .rule-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rule-warn { font-size: 12px; color: #fbbf24; margin-top: 4px; }
+  .rule-note { font-size: 11.5px; color: #7dd3fc; margin-top: 3px; }
+  .rule-paths { margin-top: 6px; font-size: 11.5px; }
+  .rule-size { font-weight: 700; font-size: 13.5px; text-align: right; white-space: nowrap; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .footer-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #0b1220;
+    border-top: 1px solid var(--border);
+    padding: 12px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    z-index: 30;
+  }
+  .hidden { display: none !important; }
+  code, pre {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  pre { padding: 10px 12px; overflow-x: auto; }
+  input[type="number"], input[type="text"] {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-weight: 500;
+  }
+  input[type="number"] { width: 78px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  details summary { cursor: pointer; color: var(--blue); font-size: 11.5px; user-select: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>SafeDiskCleaner</h1>
+    <span class="pill safe">MIT Freeware • Designed for Safety</span>
+    <span id="adminBadge" class="pill">Checking privileges...</span>
+  </div>
+  <div class="row">
+    <label class="muted">Goal (GB): <input id="targetGB" type="number" min="1" max="200" value="15" /></label>
+    <button id="scanBtn" class="btn btn-primary" onclick="runScan()">Scan Storage</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('cleanTab', this)">3-Tier Cleanup</button>
+  <button class="tab" onclick="switchTab('spaceTab', this)">What's Using My Space (Read-Only)</button>
+  <button class="tab" onclick="switchTab('safetyTab', this)">Safety Model &amp; Blocklist</button>
+  <button class="tab" onclick="switchTab('resultsTab', this)">Last Report &amp; Logs</button>
+</div>
+
+<main>
+  <!-- TAB 1: CLEANUP -->
+  <section id="cleanTab">
+    <div id="drivesGrid" class="grid"></div>
+    <div id="shortfallBanner" class="banner hidden"></div>
+    <div id="scanPlaceholder" class="card muted">Click <b>Scan Storage</b> to inspect drives and rules safely (cloud placeholders &amp; junctions are automatically skipped).</div>
+    <div id="tiersContainer"></div>
+  </section>
+
+  <!-- TAB 2: SPACE ANALYZER -->
+  <section id="spaceTab" class="hidden">
+    <div class="card" style="margin-bottom: 14px;">
+      <div class="row">
+        <div style="flex:1; min-width:260px;">
+          <div style="font-weight:700;">Read-Only Space Analyzer</div>
+          <div class="muted">Finds large files in Downloads/Videos/Desktop, old <code>node_modules</code>/<code>target</code> folders, and Docker/WSL2 <code>.vhdx</code> virtual disks. Never deletes automatically and never downloads cloud placeholders.</div>
+        </div>
+        <div class="row">
+          <input id="extraAnalyzePath" type="text" placeholder="Optional extra folder (e.g. D:\Projects)" style="width:240px;" />
+          <button id="analyzeBtn" class="btn btn-primary" onclick="runAnalyze()">Analyze Space</button>
+        </div>
+      </div>
+    </div>
+    <div id="spaceOutput" class="card muted">Click <b>Analyze Space</b> to inspect non-cache disk usage.</div>
+  </section>
+
+  <!-- TAB 3: SAFETY MODEL -->
+  <section id="safetyTab" class="hidden">
+    <div class="card" style="margin-bottom:14px;">
+      <h3 style="margin-top:0;">Allowlist-First Security Architecture</h3>
+      <ul class="muted" style="font-size:13px; line-height:1.7;">
+        <li><b>Allowlist-First:</b> Only paths explicitly matched by a rule under resolved Windows Known Folders (<code>SHGetKnownFolderPath</code>) may be touched.</li>
+        <li><b>Path Canonicalization:</b> Resolves 8.3 short names, trailing dots/spaces, case, and <code>\\?\</code> prefixes before every rule and blocklist check.</li>
+        <li><b>No Reparse-Point Traversal:</b> Opens targets with <code>FILE_FLAG_OPEN_REPARSE_POINT</code> and skips junctions, symlinks, and OneDrive/Dropbox/iCloud placeholders (<code>RECALL_ON_DATA_ACCESS</code>, <code>RECALL_ON_OPEN</code>, <code>OFFLINE</code>).</li>
+        <li><b>Hardened UAC Helper:</b> The elevated helper accepts <b>only fixed action enums</b> (never paths over IPC) over a user-SID-restricted Named Pipe, batching Tier 3 actions into a single UAC prompt.</li>
+        <li><b>Accurate Size Accounting:</b> Uses <code>GetCompressedFileSizeW</code> and hardlink deduplication so projected savings are honest.</li>
+      </ul>
+    </div>
+    <div id="safetyDetails" class="card muted">Loading active system roots &amp; blocklist...</div>
+  </section>
+
+  <!-- TAB 4: LAST REPORT & AUDIT LOGS -->
+  <section id="resultsTab" class="hidden">
+    <div id="resultsOutput" class="card muted" style="margin-bottom:14px;">No cleanup or dry-run report yet in this session.</div>
+    <div id="auditLogsCard" class="card muted">Loading local audit log history...</div>
+  </section>
+</main>
+
+<div class="footer-bar">
+  <div>
+    <span id="projSummary" class="muted">Projected reclaimable: <b>0.00 GB</b></span>
+  </div>
+  <div class="row">
+    <button id="dryRunBtn" class="btn" disabled onclick="runClean(true)">Dry-Run Preview</button>
+    <button id="cleanBtn" class="btn btn-warn" disabled onclick="runClean(false)">Clean Selected Items</button>
+  </div>
+</div>
+
+<script>
+let currentScan = null;
+let selectedIDs = new Set();
+let busy = false;
+
+function setBusy(state, label) {
+  busy = state;
+  document.getElementById('scanBtn').disabled = state;
+  document.getElementById('analyzeBtn').disabled = state;
+  document.getElementById('dryRunBtn').disabled = state || !currentScan;
+  document.getElementById('cleanBtn').disabled = state || !currentScan;
+  if (label && state) {
+    document.getElementById('projSummary').innerHTML = `<span style="color:#38bdf8;">${escapeHtml(label)}</span>`;
+  } else {
+    updateProjected();
+  }
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.remove('hidden');
+  btn.classList.add('active');
+}
+
+function fmtBytes(b) {
+  if (!b) return '0.00 GB';
+  const gb = b / (1024 * 1024 * 1024);
+  if (gb >= 0.1) return gb.toFixed(2) + ' GB';
+  const mb = b / (1024 * 1024);
+  return mb.toFixed(1) + ' MB';
+}
+
+async function init() {
+  try {
+    const info = await window.apiGetSafetyInfo();
+    const badge = document.getElementById('adminBadge');
+    if (info.isAdmin) {
+      badge.textContent = 'Running as Administrator';
+      badge.className = 'pill admin';
+    } else {
+      badge.textContent = 'Standard User (UAC on demand)';
+      badge.className = 'pill';
+    }
+    document.getElementById('safetyDetails').innerHTML = `
+      <h4 style="margin-top:0;">Resolved Windows Known Folders (No hardcoded C:\\)</h4>
+      <pre>${escapeHtml(JSON.stringify(info.roots, null, 2))}</pre>
+      <h4>Immutable Protected Subtrees (Never Deletable)</h4>
+      <div class="muted">${info.protectedSummary.map(p => `<code>${escapeHtml(p)}</code>`).join(' ')}</div>
+    `;
+    renderAuditLogs(info.auditLogs || []);
+  } catch (e) { console.error(e); }
+}
+
+function renderAuditLogs(logs) {
+  const el = document.getElementById('auditLogsCard');
+  if (!logs || !logs.length) {
+    el.innerHTML = '<h4 style="margin-top:0;">Saved Local Audit Logs</h4><div class="muted">No saved cleanup logs yet.</div>';
+    return;
+  }
+  el.innerHTML = `
+    <h4 style="margin-top:0;">Saved Local Audit Logs</h4>
+    <table>
+      <thead><tr><th>File</th><th>Modified</th><th>Size</th><th>Location</th></tr></thead>
+      <tbody>${logs.map(l => `<tr><td><b>${escapeHtml(l.fileName)}</b></td><td>${escapeHtml(l.modified)}</td><td>${l.sizeKB.toFixed(1)} KB</td><td><code>${escapeHtml(l.path)}</code></td></tr>`).join('')}</tbody>
+    </table>
+  `;
+}
+
+async function runScan() {
+  if (busy) return;
+  const btn = document.getElementById('scanBtn');
+  btn.textContent = 'Scanning...';
+  setBusy(true, 'Scanning drives and safe rules...');
+  try {
+    const goal = parseFloat(document.getElementById('targetGB').value) || 15;
+    await window.apiStartScan(goal);
+  } catch (err) {
+    setBusy(false);
+    btn.textContent = 'Scan Storage';
+    alert('Scan failed: ' + err);
+  }
+}
+
+window.__onScanResult = function(rep) {
+  const btn = document.getElementById('scanBtn');
+  btn.textContent = 'Scan Storage';
+  if (rep && rep.error) {
+    setBusy(false);
+    alert('Scan failed: ' + rep.error);
+    return;
+  }
+  currentScan = rep;
+  selectedIDs = new Set();
+  currentScan.items.forEach(it => {
+    if (it.rule.defaultSelected && (it.estimatedSize > 0 || it.nativeAvail)) {
+      selectedIDs.add(it.rule.id);
+    }
+  });
+  renderDrives(currentScan.drives);
+  renderTiers(currentScan);
+  setBusy(false);
+};
+
+function renderDrives(drives) {
+  const grid = document.getElementById('drivesGrid');
+  grid.innerHTML = '';
+  (drives || []).forEach(d => {
+    const cls = d.usedPct > 90 ? 'crit' : (d.usedPct > 78 ? 'high' : '');
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="drive-head">
+        <strong>${escapeHtml(d.root)} ${escapeHtml(d.label || '')} ${d.isSystemDrive ? '<span class="pill safe">OS</span>' : ''}</strong>
+        <span class="muted">${d.freeGB.toFixed(2)} GB free</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill ${cls}" style="width:${Math.min(100, d.usedPct)}%"></div></div>
+      <div class="row muted">
+        <span>${d.usedGB.toFixed(1)} / ${d.totalGB.toFixed(1)} GB (${d.usedPct.toFixed(0)}%)</span>
+        <span>Bin: ${d.recycleBinGB.toFixed(2)} GB (${d.recycleBinItems})</span>
+      </div>
+      ${d.recycleBinItems > 0 ? `<div style="margin-top:8px;"><button class="btn btn-sm" onclick="emptyBin('${escapeAttr(d.root)}')">Empty ${escapeHtml(d.root)} Bin</button></div>` : ''}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderTiers(rep) {
+  document.getElementById('scanPlaceholder').classList.add('hidden');
+  const banner = document.getElementById('shortfallBanner');
+  if (rep.honestShortfallMessage) {
+    banner.textContent = rep.honestShortfallMessage;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  const container = document.getElementById('tiersContainer');
+  container.innerHTML = '';
+  const tiers = [
+    { tier: 1, title: 'Tier 1 — Safe Regenerable Caches (Standard User)', cls: 't1', total: rep.tier1TotalGB },
+    { tier: 2, title: 'Tier 2 — App-Specific & Optional (Review Warnings)', cls: 't2', total: rep.tier2TotalGB },
+    { tier: 3, title: 'Tier 3 — Windows System & Elevated Actions (UAC)', cls: 't3', total: rep.tier3TotalGB }
+  ];
+
+  tiers.forEach(t => {
+    const items = rep.items.filter(it => it.rule.tier === t.tier && (it.estimatedSize > 0 || it.nativeAvail || (it.notes && it.notes.length) || t.tier === 3));
+    if (!items.length) return;
+    const sec = document.createElement('div');
+    sec.className = 'tier-section';
+    sec.innerHTML = `
+      <div class="tier-header">
+        <div><span class="tier-badge ${t.cls}">TIER ${t.tier}</span> <strong style="margin-left:6px;">${t.title}</strong></div>
+        <strong>${t.total.toFixed(2)} GB</strong>
+      </div>
+      <div class="rule-list" id="tier-list-${t.tier}"></div>
+    `;
+    container.appendChild(sec);
+    const list = sec.querySelector(`#tier-list-${t.tier}`);
+    items.forEach(it => {
+      const checked = selectedIDs.has(it.rule.id) ? 'checked' : '';
+      const targets = it.targets || [];
+      const pathsHtml = targets.length ? `
+        <details class="rule-paths">
+          <summary>Show ${targets.length} matched path(s)</summary>
+          <div style="margin-top:4px; display:flex; flex-direction:column; gap:3px;">
+            ${targets.map(tg => `<code>${escapeHtml(tg.Path)}</code>`).join('')}
+          </div>
+        </details>
+      ` : '';
+      const row = document.createElement('div');
+      row.className = 'rule-item';
+      row.innerHTML = `
+        <input id="chk-${escapeAttr(it.rule.id)}" type="checkbox" ${checked} onchange="toggleRule('${escapeAttr(it.rule.id)}', this.checked)" />
+        <div>
+          <div class="rule-title">${escapeHtml(it.rule.name)} ${it.nativeAvail ? '<span class="pill safe">Native CLI</span>' : ''} ${it.rule.adminAction ? '<span class="pill admin">UAC Action</span>' : ''}</div>
+          <div class="rule-desc">${escapeHtml(it.rule.description)}</div>
+          ${it.rule.warning ? `<div class="rule-warn">⚠ ${escapeHtml(it.rule.warning)}</div>` : ''}
+          ${(it.notes || []).map(n => `<div class="rule-note">• ${escapeHtml(n)}</div>`).join('')}
+          ${pathsHtml}
+        </div>
+        <div class="rule-size">
+          ${fmtBytes(it.estimatedSize)}
+          <div class="muted">${it.fileCount} files</div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+  });
+}
+
+function toggleRule(id, checked) {
+  if (checked) {
+    selectedIDs.add(id);
+    if (id === 'hibernate-reduced') {
+      selectedIDs.delete('hibernate-off');
+      const other = document.getElementById('chk-hibernate-off');
+      if (other) other.checked = false;
+    } else if (id === 'hibernate-off') {
+      selectedIDs.delete('hibernate-reduced');
+      const other = document.getElementById('chk-hibernate-reduced');
+      if (other) other.checked = false;
+    }
+  } else {
+    selectedIDs.delete(id);
+  }
+  updateProjected();
+}
+
+function updateProjected() {
+  if (!currentScan) {
+    document.getElementById('projSummary').innerHTML = 'Projected reclaimable: <b>0.00 GB</b>';
+    return;
+  }
+  let bytes = 0;
+  currentScan.items.forEach(it => {
+    if (selectedIDs.has(it.rule.id)) bytes += it.estimatedSize;
+  });
+  document.getElementById('projSummary').innerHTML =
+    `Selected rules: <b>${selectedIDs.size}</b> | Projected reclaimable: <b>${fmtBytes(bytes)}</b>`;
+}
+
+async function runClean(dryRun) {
+  if (busy) return;
+  if (selectedIDs.size === 0) {
+    alert('Select at least one rule first.');
+    return;
+  }
+  if (!dryRun && !confirm(`Proceed with cleaning ${selectedIDs.size} selected rule(s)? Protected Windows folders and user files will not be touched.`)) {
+    return;
+  }
+  setBusy(true, dryRun ? 'Running dry-run preview...' : 'Cleaning selected items safely...');
+  try {
+    await window.apiStartClean(Array.from(selectedIDs), dryRun);
+  } catch (err) {
+    setBusy(false);
+    alert('Cleanup error: ' + err);
+  }
+}
+
+window.__onCleanResult = async function(rep) {
+  setBusy(false);
+  if (rep && rep.error) {
+    alert('Cleanup error: ' + rep.error);
+    return;
+  }
+  renderCleanReport(rep);
+  switchTab('resultsTab', document.querySelectorAll('.tab')[3]);
+  try {
+    const info = await window.apiGetSafetyInfo();
+    renderAuditLogs(info.auditLogs || []);
+  } catch (e) {}
+  if (!rep.dryRun) {
+    runScan();
+  }
+};
+
+function renderCleanReport(rep) {
+  const el = document.getElementById('resultsOutput');
+  const rows = (rep.results || []).map(r => {
+    const locks = (r.lockingProcesses || []).map(p => `${p.appName} (PID ${p.pid})`).join(', ');
+    return `
+      <tr>
+        <td>T${r.tier}</td>
+        <td><b>${escapeHtml(r.name)}</b><div class="muted">${escapeHtml(r.method)}</div></td>
+        <td>${escapeHtml(r.status)}</td>
+        <td>${fmtBytes(r.freedBytes)}</td>
+        <td>
+          ${r.deletedFiles} files
+          ${locks ? `<div class="rule-warn">Locked by: ${escapeHtml(locks)}</div>` : ''}
+          ${r.error ? `<div style="color:#f87171;">${escapeHtml(r.error)}</div>` : ''}
+          ${(r.notes || []).map(n => `<div class="muted">${escapeHtml(n)}</div>`).join('')}
+        </td>
+      </tr>
+    `;
+  }).join('');
+  el.innerHTML = `
+    <h3 style="margin-top:0;">${rep.dryRun ? 'Dry-Run Preview' : 'Cleanup Complete'}</h3>
+    <div class="banner info">
+      System Drive (${escapeHtml(rep.systemDrive)}): <b>${rep.beforeFreeGB.toFixed(2)} GB</b> free &rarr; <b>${rep.afterFreeGB.toFixed(2)} GB</b> free
+      (Delta: <b>${rep.driveDeltaGB >= 0 ? '+' : ''}${rep.driveDeltaGB.toFixed(2)} GB</b> | Estimated freed: <b>${rep.estimatedFreedGB.toFixed(2)} GB</b>)
+      ${rep.logFilePath ? `<div class="muted" style="margin-top:4px;">Audit log: <code>${escapeHtml(rep.logFilePath)}</code></div>` : ''}
+    </div>
+    <table>
+      <thead><tr><th>Tier</th><th>Rule</th><th>Status</th><th>Freed</th><th>Details</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+async function emptyBin(driveRoot) {
+  if (busy) return;
+  if (!confirm('Permanently empty Recycle Bin on ' + driveRoot + '?')) return;
+  setBusy(true, 'Emptying Recycle Bin on ' + driveRoot + '...');
+  try {
+    await window.apiStartEmptyRecycleBin(driveRoot);
+  } catch (err) {
+    setBusy(false);
+    alert('Failed to empty Recycle Bin: ' + err);
+  }
+}
+
+window.__onEmptyBinResult = function(res) {
+  setBusy(false);
+  if (res && res.error) {
+    alert('Failed to empty Recycle Bin: ' + res.error);
+    return;
+  }
+  runScan();
+};
+
+async function runAnalyze() {
+  if (busy) return;
+  const btn = document.getElementById('analyzeBtn');
+  btn.textContent = 'Analyzing...';
+  setBusy(true, 'Analyzing space (read-only)...');
+  try {
+    const extra = document.getElementById('extraAnalyzePath').value.trim();
+    await window.apiStartAnalyzeSpace(100, extra);
+  } catch (err) {
+    setBusy(false);
+    btn.textContent = 'Analyze Space';
+    alert('Analysis failed: ' + err);
+  }
+}
+
+window.__onAnalyzeResult = function(rep) {
+  const btn = document.getElementById('analyzeBtn');
+  btn.textContent = 'Analyze Space';
+  setBusy(false);
+  if (rep && rep.error) {
+    alert('Analysis failed: ' + rep.error);
+    return;
+  }
+  const out = document.getElementById('spaceOutput');
+  out.innerHTML = `
+    <div class="muted" style="margin-bottom:10px;">Skipped cloud placeholders: <b>${rep.skippedCloudFiles}</b> | Skipped junctions/symlinks: <b>${rep.skippedReparseDirs}</b></div>
+    <h4>Large Files (&ge; 100 MB)</h4>
+    ${(rep.largeFiles || []).length ? `<table><thead><tr><th>Size</th><th>Location</th><th>Path</th><th>Modified</th></tr></thead><tbody>${
+      rep.largeFiles.map(f => `<tr><td><b>${f.sizeMB.toFixed(1)} MB</b></td><td>${escapeHtml(f.category)}</td><td><code>${escapeHtml(f.path)}</code></td><td>${escapeHtml(f.modified)}</td></tr>`).join('')
+    }</tbody></table>` : '<div class="muted">None >= 100 MB found.</div>'}
+    <h4 style="margin-top:16px;">Old Dev Dependency Folders (node_modules / target &ge; 50 MB)</h4>
+    ${(rep.oldDevDirs || []).length ? `<table><thead><tr><th>Size</th><th>Age</th><th>Path</th></tr></thead><tbody>${
+      rep.oldDevDirs.map(d => `<tr><td><b>${d.sizeMB.toFixed(1)} MB</b></td><td>${d.ageDays}d</td><td><code>${escapeHtml(d.path)}</code></td></tr>`).join('')
+    }</tbody></table>` : '<div class="muted">None >= 50 MB found.</div>'}
+    <h4 style="margin-top:16px;">Docker / WSL2 Virtual Disks (.vhdx) — Compaction Guidance</h4>
+    ${(rep.virtualDisks || []).length ? rep.virtualDisks.map(v => `
+      <div class="card" style="margin-top:8px;">
+        <b>${v.sizeGB.toFixed(2)} GB</b> — <code>${escapeHtml(v.path)}</code>
+        <div class="muted" style="margin-top:4px;">${escapeHtml(v.guidance)}</div>
+      </div>
+    `).join('') : '<div class="muted">No large .vhdx virtual disks detected.</div>'}
+  `;
+};
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s) {
+  return escapeHtml(s);
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
