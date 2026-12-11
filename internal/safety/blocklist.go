@@ -111,7 +111,12 @@ func (b *Blocklist) Check(path string) error {
 	if err != nil {
 		return fmt.Errorf("blocklist canonicalize failed: %w", err)
 	}
+	return b.CheckCanonicalKey(ck)
+}
 
+// CheckCanonicalKey checks an already-canonicalized lowercase path against the immutable blocklist
+// without extra disk syscalls (used inside verified directory walks).
+func (b *Blocklist) CheckCanonicalKey(ck string) error {
 	// Reject drive roots like "c:\"
 	if len(ck) <= 3 && strings.HasSuffix(ck, `:\`) {
 		return fmt.Errorf("blocked: drive root %s", ck)

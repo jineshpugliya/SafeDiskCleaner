@@ -60,11 +60,19 @@ func (e *Engine) Guardrails() *safety.Guardrails {
 
 // DiscoverAll resolves and measures every rule safely.
 func (e *Engine) DiscoverAll() []DiscoveredItem {
+	return e.DiscoverFiltered(nil)
+}
+
+// DiscoverFiltered resolves and measures only rules whose ID is in selected (or all if nil).
+func (e *Engine) DiscoverFiltered(selected map[string]bool) []DiscoveredItem {
 	runningExes := listRunningProcessPaths()
 	tracker := winapi.NewHardlinkTracker()
 	items := make([]DiscoveredItem, 0, len(e.defs))
 
 	for _, def := range e.defs {
+		if selected != nil && !selected[def.ID] {
+			continue
+		}
 		item := e.discoverRule(def, runningExes, tracker)
 		items = append(items, item)
 	}
@@ -149,7 +157,7 @@ func (e *Engine) discoverRule(def RuleDef, runningExes map[string]bool, tracker 
 			}
 			guardFn = func(cand string, deletingItem bool) error {
 				allowSelf := !deletingItem || allowRoot
-				return e.guard.ValidateDeletionStep(cand, canonTarget, allowSelf, deletingItem, rootKind)
+				return e.guard.ValidateWalkStepFast(cand, canonTarget, allowSelf, deletingItem, rootKind)
 			}
 		}
 		st, err := winapi.MeasureDirGuarded(t.Path, minAge, tracker, guardFn)

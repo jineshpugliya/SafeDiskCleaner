@@ -143,28 +143,47 @@ func (g *Guardrails) ValidateDeletionStep(candidatePath, ruleTarget string, allo
 	if err != nil {
 		return fmt.Errorf("canonicalize rule failed: %w", err)
 	}
+	return g.validateCanonStep(candidatePath, canonCand, canonRule, allowTargetRoot, deletingItem, rootKind)
+}
 
-	if !winapi.IsUnderRoot(canonCand, canonRule) {
+// ValidateWalkStepFast validates entries enumerated directly from FindFirstFileW inside an
+// already-canonicalized ruleTarget directory without repeating GetLongPathNameW per file.
+func (g *Guardrails) ValidateWalkStepFast(candidatePath, preCanonRule string, allowTargetRoot, deletingItem bool, rootKind ApprovedRootKind) error {
+	if strings.Contains(candidatePath, "..") || strings.Contains(candidatePath, "~") {
+		return g.ValidateDeletionStep(candidatePath, preCanonRule, allowTargetRoot, deletingItem, rootKind)
+	}
+	return g.validateCanonStep(candidatePath, candidatePath, preCanonRule, allowTargetRoot, deletingItem, rootKind)
+}
+
+func (g *Guardrails) validateCanonStep(rawCand, canonCand, canonRule string, allowTargetRoot, deletingItem bool, rootKind ApprovedRootKind) error {
+	// Prevent Windows paths with suspicious trailing dot/space anomalies
+	if strings.HasSuffix(rawCand, " ") || strings.HasSuffix(rawCand, ".") {
+		return fmt.Errorf("suspicious trailing space/dot in path: %q", rawCand)
+	}
+
+	ck := strings.ToLower(strings.TrimRight(canonCand, `\`))
+	if len(canonCand) <= 3 && strings.HasSuffix(canonCand, `\`) {
+		ck = strings.ToLower(canonCand)
+	}
+	rk := strings.ToLower(strings.TrimRight(canonRule, `\`))
+	if len(canonRule) <= 3 && strings.HasSuffix(canonRule, `\`) {
+		rk = strings.ToLower(canonRule)
+	}
+
+	under := ck == rk || strings.HasPrefix(ck, strings.TrimRight(rk, `\`)+`\`)
+	if !under {
 		return fmt.Errorf("escape blocked: %q is outside rule target %q", canonCand, canonRule)
 	}
 
-	ck, _ := winapi.CanonicalKey(canonCand)
-	rk, _ := winapi.CanonicalKey(canonRule)
 	if ck == rk && !allowTargetRoot {
 		return fmt.Errorf("cannot delete rule target root directly when contents-only is set: %q", canonCand)
 	}
 
-	if berr := g.blocklist.Check(canonCand); berr != nil {
-		// Only permit entering TEMP itself (never deleting TEMP itself) when explicitly traversing RootTemp
+	if berr := g.blocklist.CheckCanonicalKey(ck); berr != nil {
 		tempKey, _ := winapi.CanonicalKey(g.roots.Temp)
 		if !(!deletingItem && allowTargetRoot && rootKind == RootTemp && ck == rk && ck == tempKey) {
 			return berr
 		}
-	}
-
-	// Prevent Windows paths with suspicious trailing dot/space anomalies that didn't normalize
-	if strings.HasSuffix(candidatePath, " ") || strings.HasSuffix(candidatePath, ".") {
-		return fmt.Errorf("suspicious trailing space/dot in path: %q", candidatePath)
 	}
 
 	return nil

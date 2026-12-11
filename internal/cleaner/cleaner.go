@@ -183,13 +183,13 @@ func (s *Service) AnalyzeSpace(minLargeFileMB uint64, extraRoots ...string) anal
 // Tier 3 elevated actions run locally without UAC during DryRun, and batch into
 // ONE UAC prompt when executing as a standard user.
 func (s *Service) Clean(req CleanRequest) (CleanReport, error) {
-	beforeFree := s.systemDriveFreeGB()
-	items := s.engine.DiscoverAll()
-
 	selected := make(map[string]bool, len(req.RuleIDs))
 	for _, id := range req.RuleIDs {
 		selected[id] = true
 	}
+
+	beforeFree := s.systemDriveFreeGB()
+	items := s.engine.DiscoverFiltered(selected)
 
 	report := CleanReport{
 		Timestamp:    time.Now().Format(time.RFC3339),
@@ -420,7 +420,7 @@ func (s *Service) cleanItem(it rules.DiscoveredItem, dryRun bool) RuleCleanResul
 			DeleteRootDir: t.DeleteRootDir,
 			GuardCheck: func(cand string, deletingItem bool) error {
 				allowSelf := !deletingItem || t.DeleteRootDir || it.Rule.AllowEqualRoot
-				return s.guard.ValidateDeletionStep(cand, canonTarget, allowSelf, deletingItem, effectiveRoot)
+				return s.guard.ValidateWalkStepFast(cand, canonTarget, allowSelf, deletingItem, effectiveRoot)
 			},
 		})
 		res.FreedBytes += stats.DeletedBytes
